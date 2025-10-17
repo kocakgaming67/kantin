@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vocal Remover (In‑Browser)</title>
+    <style>
+      :root {
+        --bg: #0f1220;
+        --panel: #171a2a;
+        --text: #e8ecf1;
+        --muted: #a4a9b5;
+        --accent: #5c7cfa;
+        --accent-2: #2ee6a6;
+        --danger: #ff6b6b;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+        background: radial-gradient(1200px 800px at 10% 10%, #13162a 0%, var(--bg) 55%);
+        color: var(--text);
+      }
+      header {
+        padding: 28px 20px 8px;
+        text-align: center;
+      }
+      h1 { font-size: 24px; margin: 0 0 6px; }
+      p.sub { margin: 0; color: var(--muted); font-size: 14px; }
+      main { max-width: 920px; margin: 24px auto 48px; padding: 0 16px; }
+      .card {
+        background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: 14px;
+        padding: 18px;
+        box-shadow: 0 8px 30px rgba(0,0,0,0.25);
+      }
+      .grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+      @media (min-width: 900px) { .grid { grid-template-columns: 1.1fr 1fr; } }
+      label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+      input[type="file"] {
+        width: 100%;
+        padding: 12px;
+        background: var(--panel);
+        border: 1px dashed rgba(255,255,255,0.16);
+        border-radius: 10px;
+        color: var(--text);
+      }
+      .row { display: grid; grid-template-columns: 160px 1fr 72px; gap: 10px; align-items: center; }
+      .slider { appearance: none; width: 100%; height: 6px; background: rgba(255,255,255,0.12); border-radius: 999px; outline: none; }
+      .slider::-webkit-slider-thumb {
+        appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent);
+        border: 2px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      }
+      .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+      button {
+        padding: 10px 14px; border-radius: 10px; border: none; color: white; cursor: pointer; font-weight: 600;
+        background: linear-gradient(180deg, var(--accent), #4a64e8);
+      }
+      button.secondary { background: linear-gradient(180deg, #2fbf93, var(--accent-2)); color: #042217; }
+      button.ghost { background: transparent; border: 1px solid rgba(255,255,255,0.18); color: var(--text); }
+      button:disabled { opacity: 0.6; cursor: not-allowed; }
+      .audios { display: grid; gap: 12px; grid-template-columns: 1fr; }
+      @media (min-width: 700px) { .audios { grid-template-columns: 1fr 1fr; } }
+      audio { width: 100%; }
+      .progress {
+        height: 10px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden; border: 1px solid rgba(255,255,255,0.12);
+      }
+      .bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+      .note { font-size: 12px; color: var(--muted); }
+      .warn { color: var(--danger); font-weight: 600; }
+      .pair { display: grid; gap: 6px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Vocal Remover</h1>
+      <p class="sub">In‑browser, privacy‑friendly center‑cancellation with low‑bass preserve</p>
+    </header>
+    <main class="grid">
+      <section class="card">
+        <div class="pair">
+          <label for="file">Audio file (.mp3, .wav, .m4a, .ogg)</label>
+          <input type="file" id="file" accept="audio/*" />
+        </div>
+        <div style="height: 12px"></div>
+        <div class="pair">
+          <div class="row">
+            <label for="strength">Removal strength</label>
+            <input class="slider" type="range" id="strength" min="0" max="100" step="1" value="100" />
+            <div id="strengthVal">100%</div>
+          </div>
+          <div class="row">
+            <label for="crossover">Bass preserve cutoff</label>
+            <input class="slider" type="range" id="crossover" min="60" max="400" step="1" value="160" />
+            <div><span id="crossoverVal">160</span> Hz</div>
+          </div>
+          <div class="row">
+            <label for="lowgain">Bass preserve gain</label>
+            <input class="slider" type="range" id="lowgain" min="0" max="200" step="1" value="100" />
+            <div id="lowgainVal">100%</div>
+          </div>
+        </div>
+        <div style="height: 12px"></div>
+        <div class="btns">
+          <button id="processBtn" disabled>Process</button>
+          <button id="downloadBtn" class="secondary" disabled>Download WAV</button>
+          <button id="resetBtn" class="ghost" disabled>Reset</button>
+        </div>
+        <div style="height: 12px"></div>
+        <div class="progress"><div class="bar" id="bar"></div></div>
+        <div class="note" id="status">Load a stereo file to begin.</div>
+      </section>
+
+      <section class="card">
+        <div class="audios">
+          <div>
+            <label>Original</label>
+            <audio id="origAudio" controls></audio>
+          </div>
+          <div>
+            <label>Processed</label>
+            <audio id="procAudio" controls></audio>
+          </div>
+        </div>
+        <div style="height: 8px"></div>
+        <div class="note">Tip: Works best on stereo mixes with centered vocals. For mono or unusual mixes, results vary.</div>
+      </section>
+    </main>
+
+    <script src="vocal.js"></script>
+  </body>
+  </html>
+
